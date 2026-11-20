@@ -7,8 +7,8 @@
 
 Per part, into OUT_DIR/<Part>/, it writes <name>_<part>_full (with the
 backing), _voice and, when more than one part is rendered, _full+all and
-_voice+all (with the other parts); into OUT_DIR itself <name>_satb_full and
-<name>_satb_voice with all parts together (_<NN> is appended for speeds other
+_voice+all (with the other parts); into OUT_DIR itself <name>_SATB_full and
+<name>_SATB_voice with all parts together (_<NN> is appended for speeds other
 than 1.0). <name> defaults to the initials of the score file name:
 I_Was_Made_For_Loving_You.mscz -> iwmfly.
 
@@ -370,8 +370,9 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb
                '--out-practice', w('choir-practice.wav'), '--out-voices', w('choir-voices.wav'),
                '--voice-db', a.voice_db)
             label = ''.join(dict.fromkeys(p[0].upper() for p in parts))  # Soprano_1, Soprano_2, Alto... -> SATB
-            return [encode('choir-practice.wav', f'{label.lower()}_full', f'{label} (all parts, with backing)'),
-                    encode('choir-voices.wav', f'{label.lower()}_voice', f'{label} (all parts, voices only)')]
+            label = label.translate(str.maketrans('САТБ', 'SATB'))  # Сопрано, Альт, Тенор, Бас -> SATB
+            return [encode('choir-practice.wav', f'{label}_full', f'{label} (all parts, with backing)'),
+                    encode('choir-voices.wav', f'{label}_voice', f'{label} (all parts, voices only)')]
         jobs.append(satb)
     with ThreadPoolExecutor(a.jobs) as ex:
         for res in ex.map(lambda j: j(), jobs):
