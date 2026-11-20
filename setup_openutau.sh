@@ -11,8 +11,8 @@
 #   render/   openutau-render, the headless renderer from ./openutau-render
 #   data/OpenUtau/Singers/TIGER_DS   the TIGER DiffSinger voicebank (~550 MB)
 #   data/OpenUtau/Singers/<Name>     Russian LUNAI Project voicebanks (~410 MB
-#             each), the ones named in $LUNAI_SINGERS (default: Llane_Crow
-#             Keiro_Revenant; LUNAI_SINGERS= to skip). Non-commercial use with
+#             each), the ones named in $LUNAI_SINGERS (default: SAiFA
+#             Keiro_Revenant Allen_Crow; LUNAI_SINGERS= to skip). Non-commercial use with
 #             credit "<Name> from LUNAI Project": https://lunaiproject.github.io/termsofuse
 #
 # Re-running is safe: finished steps are skipped, the renderer is rebuilt.
@@ -62,7 +62,7 @@ if [ ! -f "$S/character.yaml" ]; then
 fi
 
 LUNAI_URL=https://github.com/lunaiproject/lunai_singers/releases/download/170
-for n in ${LUNAI_SINGERS-Llane_Crow Keiro_Revenant}; do
+for n in ${LUNAI_SINGERS-SAiFA Keiro_Revenant Allen_Crow}; do
 	D=$C/data/OpenUtau/Singers/$n
 	[ -f "$D/configs/character.yaml" ] && continue
 	curl -fSL -o "$C/dl/$n.zip" "$LUNAI_URL/${n}_v170.zip"

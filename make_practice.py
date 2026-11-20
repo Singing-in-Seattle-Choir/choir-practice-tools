@@ -1,7 +1,7 @@
 """Make sung practice tracks for choir parts, end to end.
 
   score.mscz --mscore--> score.mid --analyze--> tempo + bar-1 offset in backing
-  voices:  --engine openutau: ou_spec --> openutau-render (DiffSinger, TIGER) --> one wav per part
+  voices:  --engine openutau: ou_spec --> openutau-render (DiffSinger, LUNAI voices) --> one wav per part
            --engine mbrola:   sing.py --> .pho --> mbrola                    --> one wav per part
   per part: optional piano doubling (fluidsynth, --piano), then mix with the backing and the other parts
 
@@ -25,6 +25,12 @@ import midifile, ou_spec, ru
 from timemap import TimeMap
 
 FEMALE = ('soprano', 'alto', 'mezzo', 'contralto')
+# default OpenUtau voices (LUNAI Project), by the start of the part name
+OU_VOICES = (('soprano', 'SAiFA/configs:01: standard'), ('сопрано', 'SAiFA/configs:01: standard'),
+             ('alto', 'SAiFA/configs:05: soft'), ('альт', 'SAiFA/configs:05: soft'),
+             ('mezzo', 'SAiFA/configs:05: soft'), ('contralto', 'SAiFA/configs:05: soft'),
+             ('tenor', 'Keiro_Revenant/configs:01: standard'), ('тенор', 'Keiro_Revenant/configs:01: standard'))
+OU_VOICE_LOW = 'Allen_Crow/configs:01: standard'  # bass, baritone and anything else
 CACHE = os.path.expanduser('~/.cache/choir-practice')
 TIGER_CREDIT = 'TIGER DiffSinger by tigermeat (CC BY-NC-ND 4.0, non-commercial)'
 
@@ -135,8 +141,8 @@ def main():
     ap.add_argument('--no-satb', action='store_true', help='skip the all-parts-together files')
     ap.add_argument('--satb-only', action='store_true', help='make only the all-parts-together files')
     ap.add_argument('--voice', action='append', dest='voices', metavar='PART=VOICE',
-                    help='openutau: SINGER:COLOR (default TIGER_DS:01 Fresh for soprano/alto, '
-                         'TIGER_DS:04 Vinyl otherwise); mbrola: us1/us2 (default us1 for soprano/alto)')
+                    help='openutau: SINGER:COLOR (default SAiFA standard for soprano, SAiFA soft for alto, '
+                         'Keiro Revenant for tenor, Allen Crow otherwise); mbrola: us1/us2 (default us1 for soprano/alto)')
     ap.add_argument('--transpose', action='append', metavar='PART=SEMITONES', help='mbrola engine only')
     ap.add_argument('--pronounce', action='append', metavar='WORD=PHONEMES',
                     help='openutau: how to sing a word, e.g. "pamm=p aa m" (DiffSinger English phonemes)')
@@ -256,7 +262,8 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb
     voices, trans = keyvals(a.voices), keyvals(a.transpose, int)
     female = lambda p: p.lower().startswith(FEMALE)
     if a.engine == 'openutau':
-        voice_of = {p: voices.get(p.lower(), 'TIGER_DS:01 Fresh' if female(p) else 'TIGER_DS:04 Vinyl') for p in parts}
+        default = lambda p: next((v for k, v in OU_VOICES if p.lower().startswith(k)), OU_VOICE_LOW)
+        voice_of = {p: voices.get(p.lower(), default(p)) for p in parts}
     else:
         voice_of = {p: voices.get(p.lower(), 'us1' if female(p) else 'us2') for p in parts}
         for p, v in voice_of.items():
