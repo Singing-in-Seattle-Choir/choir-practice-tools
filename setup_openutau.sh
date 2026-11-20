@@ -9,19 +9,16 @@
 #             system has none (on Fedora: dnf install dotnet-sdk-10.0)
 #   OpenUtau/ OpenUtau source at $OU_TAG (the engine is built from it)
 #   render/   openutau-render, the headless renderer from ./openutau-render
-#   data/OpenUtau/Singers/TIGER_DS   the TIGER DiffSinger voicebank (~550 MB)
-#   data/OpenUtau/Singers/<Name>     Russian LUNAI Project voicebanks (~410 MB
-#             each), the ones named in $LUNAI_SINGERS (default: SAiFA
-#             Keiro_Revenant Allen_Crow; LUNAI_SINGERS= to skip). Non-commercial use with
-#             credit "<Name> from LUNAI Project": https://lunaiproject.github.io/termsofuse
+#   data/OpenUtau/Singers/<Name>     LUNAI Project voicebanks (~410 MB each;
+#             they sing Russian and English), the ones named in $LUNAI_SINGERS
+#             (default: SAiFA Keiro_Revenant Allen_Crow; LUNAI_SINGERS= to skip).
+#             Non-commercial use with credit "<Name> from LUNAI Project":
+#             https://lunaiproject.github.io/termsofuse
 #
 # Re-running is safe: finished steps are skipped, the renderer is rebuilt.
-# TIGER is CC BY-NC-ND 4.0 + Commons Clause: free for non-commercial use with
-# credit; see https://github.com/spicytigermeat/tiger_diffsinger
 set -euo pipefail
 
 OU_TAG=${OU_TAG:-0.1.573-beta}
-TIGER_URL=https://github.com/spicytigermeat/tiger_diffsinger/releases/download/v106/TIGER_DS_v106_PACK.zip
 C=$HOME/.cache/choir-practice/openutau
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$C/dl"
@@ -50,16 +47,21 @@ DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
 	"$DOTNET" build -c Release -o "$C/render" "$C/render-src" -p:OpenUtauDir="$C/OpenUtau" \
 	| grep -E ' error |Build succeeded' | sort -u
 
-S=$C/data/OpenUtau/Singers/TIGER_DS
-if [ ! -f "$S/character.yaml" ]; then
-	curl -fSL -o "$C/dl/tiger.zip" "$TIGER_URL"
-	tmp=$(mktemp -d)
-	trap 'rm -rf "$tmp"' EXIT
-	unzip -q "$C/dl/tiger.zip" -d "$tmp"
-	mkdir -p "$S"
-	unzip -q "$tmp"/*/"Voice Library"/*.zip -d "$S"
-	rm -f "$C/dl/tiger.zip"
-fi
+# The English TIGER voicebank (~550 MB) is no longer installed: it falls silent
+# on a long held vowel and sounds breathy; the LUNAI voices sing English better.
+# TIGER is CC BY-NC-ND 4.0 + Commons Clause (non-commercial, with credit), see
+# https://github.com/spicytigermeat/tiger_diffsinger. To install it anyway:
+#TIGER_URL=https://github.com/spicytigermeat/tiger_diffsinger/releases/download/v106/TIGER_DS_v106_PACK.zip
+#S=$C/data/OpenUtau/Singers/TIGER_DS
+#if [ ! -f "$S/character.yaml" ]; then
+#	curl -fSL -o "$C/dl/tiger.zip" "$TIGER_URL"
+#	tmp=$(mktemp -d)
+#	trap 'rm -rf "$tmp"' EXIT
+#	unzip -q "$C/dl/tiger.zip" -d "$tmp"
+#	mkdir -p "$S"
+#	unzip -q "$tmp"/*/"Voice Library"/*.zip -d "$S"
+#	rm -f "$C/dl/tiger.zip"
+#fi
 
 LUNAI_URL=https://github.com/lunaiproject/lunai_singers/releases/download/170
 for n in ${LUNAI_SINGERS-SAiFA Keiro_Revenant Allen_Crow}; do
