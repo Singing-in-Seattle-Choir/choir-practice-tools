@@ -13,8 +13,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import midifile
 
 ENGLISH = 'OpenUtau.Core.DiffSinger.DiffSingerEnglishPhonemizer'
-VOCALISE = re.compile(r'h?[aeiouаоуэыие]+h?|h?m+', re.I)  # words made of a vowel only
-RESING = 8  # quarters
 
 
 def clean(word):
@@ -71,16 +69,6 @@ def part_notes(midi, part, max_bar=None, pronounce=None):
     for a, b in zip(out, out[1:]):
         if 0 < b[0] - (a[0] + a[1]) < 20:
             a[1] = b[0] - a[0]
-    # A vowel held over a very long melisma (~8 s of "Ah" in "Because") makes
-    # DiffSinger fall silent for the whole phrase. Re-sing a vocalise ("ah",
-    # "ooh", "а") on the note that would carry it past 8 quarters; other words
-    # are left alone.
-    attack = None
-    for n in out:
-        if n[3] != '+~':
-            attack = n if VOCALISE.fullmatch(re.sub(r'\[.*', '', n[3])) else None
-        elif attack and n[0] + n[1] - attack[0] > RESING * div:
-            n[3] = attack[3]; attack = n
     return out
 
 
