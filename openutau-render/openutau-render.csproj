@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <SatelliteResourceLanguages>none</SatelliteResourceLanguages>
+    <!-- OpenUtau source tree, checked out at the same tag as the GUI release (see setup_openutau.sh) -->
+    <OpenUtauDir Condition="'$(OpenUtauDir)' == ''">$(HOME)/.cache/choir-practice/openutau/OpenUtau</OpenUtauDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(OpenUtauDir)/OpenUtau.Core/OpenUtau.Core.csproj" />
+    <ProjectReference Include="$(OpenUtauDir)/OpenUtau.Plugin.Builtin/OpenUtau.Plugin.Builtin.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <None Include="$(OpenUtauDir)/runtimes/linux-x64/native/**" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
+  </ItemGroup>
+
+</Project>
