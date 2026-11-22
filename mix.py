@@ -8,23 +8,28 @@ dB numbers mean the same thing for any song:
   --others-db     : each other part's voice relative to this part's voice
 Each result is peak-normalized to -1 dBFS.
 
-Always writes --out-practice and --out-solo; with --others also writes
---out-practice-others and --out-solo-others (same mixes plus the other parts).
+Writes only the mixes asked for: --out-solo (voice), --out-solo-others (voice
+and the other parts) and, with --backing, --out-practice and
+--out-practice-others (the same over the backing).
 """
 import argparse, wave
 import numpy as np
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument('--voice', required=True); ap.add_argument('--piano', help='piano doubling stem (optional)')
-ap.add_argument('--backing', required=True)
+ap.add_argument('--backing', help='backing track (optional: a cappella has none)')
 ap.add_argument('--others', nargs='*', default=[], help="other parts' voice stems")
-ap.add_argument('--out-practice', required=True); ap.add_argument('--out-solo', required=True)
+ap.add_argument('--out-practice'); ap.add_argument('--out-solo')
 ap.add_argument('--out-practice-others'); ap.add_argument('--out-solo-others')
 ap.add_argument('--voice-db', type=float, default=7.0)
 ap.add_argument('--piano-db', type=float, default=-4.0)
 ap.add_argument('--solo-piano-db', type=float, default=-8.0)
 ap.add_argument('--others-db', type=float, default=-10.0)
 a = ap.parse_args()
+if (a.out_practice or a.out_practice_others) and not a.backing:
+    ap.error('--out-practice and --out-practice-others need --backing')
+if (a.out_solo_others or a.out_practice_others) and not a.others:
+    ap.error('--out-*-others need --others')
 
 
 def rd(p):
@@ -48,23 +53,23 @@ def arms(x):
 
 
 g = lambda db: 10 ** (db / 20)
-stems = [rd(p) for p in [a.voice, a.backing] + ([a.piano] if a.piano else []) + a.others]
+paths = [a.voice] + ([a.piano] if a.piano else []) + ([a.backing] if a.backing else []) + a.others
+stems = [rd(p) for p in paths]
 n = max(map(len, stems))
-V, B, *O = (np.pad(x, ((0, n - len(x)), (0, 0))) for x in stems)
+V, *O = (np.pad(x, ((0, n - len(x)), (0, 0))) for x in stems)
+P = O.pop(0) if a.piano else None
+B = O.pop(0) if a.backing else None
 
-Vb = V * arms(B) / arms(V) * g(a.voice_db)                 # voice, scaled against the backing
-practice, solo = B + Vb, V
-if a.piano:
-    P = O.pop(0)
-    practice = practice + P * arms(B) / arms(P) * g(a.piano_db)
-    solo = solo + P * arms(V) / arms(P) * g(a.solo_piano_db)   # piano, scaled against the raw voice
-wr(a.out_practice, practice)
-wr(a.out_solo, solo)
-if O:
-    if not (a.out_practice_others and a.out_solo_others):
-        raise SystemExit('--others needs --out-practice-others and --out-solo-others')
-    # each other part at others_db below this part's voice, in both mixes
-    ob = sum(o * arms(Vb) / arms(o) for o in O) * g(a.others_db)
-    os_ = sum(o * arms(V) / arms(o) for o in O) * g(a.others_db)
-    wr(a.out_practice_others, practice + ob)
+solo = V if P is None else V + P * arms(V) / arms(P) * g(a.solo_piano_db)   # piano scaled against the raw voice
+os_ = sum(o * arms(V) / arms(o) for o in O) * g(a.others_db) if O else 0   # each other part below this voice
+if a.out_solo:
+    wr(a.out_solo, solo)
+if a.out_solo_others:
     wr(a.out_solo_others, solo + os_)
+if B is not None:
+    Vb = V * arms(B) / arms(V) * g(a.voice_db)             # voice, scaled against the backing
+    practice = B + Vb if P is None else B + Vb + P * arms(B) / arms(P) * g(a.piano_db)
+    if a.out_practice:
+        wr(a.out_practice, practice)
+    if a.out_practice_others:
+        wr(a.out_practice_others, practice + (sum(o * arms(Vb) / arms(o) for o in O) * g(a.others_db) if O else 0))

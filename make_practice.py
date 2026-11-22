@@ -5,11 +5,14 @@
            --engine mbrola:   sing.py --> .pho --> mbrola                    --> one wav per part
   per part: optional piano doubling (fluidsynth, --piano), then mix with the backing and the other parts
 
-Per part, into OUT_DIR/<Part>/, it writes <name>_<part>_full (with the
-backing), _voice and, when more than one part is rendered, _full+all and
-_voice+all (with the other parts); into OUT_DIR itself <name>_SATB_full and
-<name>_SATB_voice with all parts together (_<NN> is appended for speeds other
-than 1.0). <name> defaults to the initials of the score file name:
+File names say what is heard, <name>_<part>[+piano][+all][+minus][_<NN>%].mp3:
+  <name>_bass.mp3            the part alone
+  +piano                     doubled on piano (only with --piano: made in addition)
+  +all                       the other parts quieter (when more than one part is rendered)
+  +minus                     over the backing (when there is one: a cappella has none)
+  _85%                       speed, for speeds other than 1.0
+Per part into OUT_DIR/<Part>/; all parts together, <name>_SATB[+minus].mp3,
+into OUT_DIR itself. <name> defaults to the initials of the score file name:
 I_Was_Made_For_Loving_You.mscz -> iwmfly.
 
 Usually run on a song directory: make_practice.py Songs/<song>, with the
@@ -80,7 +83,7 @@ def keyvals(items, conv=str):
 
 
 CONF = 'practice.conf'
-DEFAULTS = dict(backing_transpose=0.0, language='en', engine='openutau', piano=False, voice_db=7.0, piano_db=-4.0, others_db=-10.0, speeds=[1.0])
+DEFAULTS = dict(backing_transpose=0.0, language='en', engine='openutau', piano='', voice_db=7.0, piano_db=-4.0, others_db=-10.0, speeds=[1.0])
 
 
 def load_conf(path):
@@ -99,13 +102,20 @@ def load_conf(path):
         if k in c:
             c[k] = float(c[k])
     if 'piano' in c:
-        c['piano'] = cp.getboolean('practice', 'piano')
+        c['piano'] = piano_conf(c['piano'])
     if 'speeds' in c:
         c['speeds'] = [float(x) for x in c['speeds'].replace(',', ' ').split()]
     for k in ('voices', 'transpose', 'pronounce', 'respell'):
         if k in c:
             c[k] = [v.strip() for v in re.split(r'[,\n]', c[k]) if v.strip()]
     return c
+
+
+def piano_conf(v):
+    """piano = yes | no | Bass, Tenor  ->  'all', '' or the part list as given"""
+    v = v.strip()
+    return {'yes': 'all', 'true': 'all', 'on': 'all', 'all': 'all',
+            'no': '', 'false': '', 'off': '', '': ''}.get(v.lower(), v)
 
 
 def save_timing(path, bpm, off, tmap=None):
@@ -133,11 +143,14 @@ def main():
                          'The backing is time-stretched (pitch kept), voices and piano are rendered '
                          'at the slower tempo')
     ap.add_argument('--voice-db', type=float, help='voice vs backing, dB (default 7)')
-    ap.add_argument('--piano', action=argparse.BooleanOptionalAction,
-                    help='double the part on piano (fluidsynth); off by default')
+    ap.add_argument('--piano', nargs='?', const='all', metavar='PARTS',
+                    help='also make +piano files, the part doubled on piano (fluidsynth): '
+                         'for every part, or for the comma-separated PARTS')
+    ap.add_argument('--no-piano', dest='piano', action='store_const', const='',
+                    help='no +piano files, whatever practice.conf says')
     ap.add_argument('--piano-db', type=float, help='piano vs backing, dB (default -4)')
     ap.add_argument('--others-db', type=float, help="each other part vs this part's voice, dB (default -10)")
-    ap.add_argument('--no-others', action='store_true', help='skip the _with_others files')
+    ap.add_argument('--no-others', action='store_true', help='skip the +all files (the other parts quieter)')
     ap.add_argument('--no-satb', action='store_true', help='skip the all-parts-together files')
     ap.add_argument('--satb-only', action='store_true', help='make only the all-parts-together files')
     ap.add_argument('--voice', action='append', dest='voices', metavar='PART=VOICE',
@@ -164,21 +177,21 @@ def main():
         if os.path.isdir(conf_path):
             conf_path = os.path.join(conf_path, CONF)
         conf = load_conf(conf_path)
-        if 'score' not in conf or 'backing' not in conf:
-            sys.exit(f'{conf_path}: score and backing are required')
+        if 'score' not in conf:
+            sys.exit(f'{conf_path}: score is required')
     elif len(a.song) == 2:
         conf = dict(score=a.song[0], backing=a.song[1])
     else:
         ap.error('give a song directory, or a score and a backing track')
     for k in ('score', 'backing'):
-        if not os.path.isfile(conf[k]):
+        if k in conf and not os.path.isfile(conf[k]):
             sys.exit(f'{k} not found: {conf[k]}' + (f' (set in {conf_path})' if conf_path else ''))
     for k, v in DEFAULTS.items():
         conf.setdefault(k, v)
     for k, v in conf.items():
         if getattr(a, k, None) is None:
             setattr(a, k, v)
-    for k in ('bpm', 'offset', 'tempo_map', 'out_dir', 'name', 'parts', 'voices', 'transpose', 'pronounce', 'respell'):
+    for k in ('backing', 'bpm', 'offset', 'tempo_map', 'out_dir', 'name', 'parts', 'voices', 'transpose', 'pronounce', 'respell'):
         if not hasattr(a, k):
             setattr(a, k, None)
 
@@ -197,6 +210,11 @@ def main():
         sys.exit(f'{ou_render} missing; run setup_openutau.sh')
     if a.language == 'ru' and a.engine != 'openutau':
         sys.exit('Russian lyrics need the openutau engine')
+    if not a.backing:                   # a cappella: nothing to detect the tempo from, bar 1 starts at 0
+        if a.bpm is None:
+            sys.exit('without a backing, bpm is required')
+        a.offset = a.offset or 0.0
+        a.backing_transpose = 0.0
 
     out_dir = a.out_dir or os.path.dirname(os.path.abspath(a.score))
     os.makedirs(out_dir, exist_ok=True)
@@ -226,7 +244,7 @@ def main():
                 '-ar', '44100', '-ac', '2', shifted)
             a.backing = shifted
         # tempo and bar-1 offset of the original backing
-        if a.bpm is None or a.offset is None:
+        if a.backing and (a.bpm is None or a.offset is None):
             tm_path = os.path.join(os.path.dirname(conf_path), 'tempo_map.txt') if conf_path \
                 else os.path.join(work, 'tempo_map.txt')
             res = py('analyze.py', original, os.path.join(work, 'score.mid'), '--tempo-map', tm_path,
@@ -271,17 +289,24 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb
                 sys.exit(f'mbrola or voice {v} (for {p}) missing; '
                          f'run VOICES="{" ".join(sorted(set(voice_of.values())))}" setup_mbrola.sh')
     print(f'engine {a.engine}; parts:', ', '.join(f'{p} ({voice_of[p]})' for p in parts), file=sys.stderr)
+    if a.piano == 'all':
+        piano = set(parts)
+    else:
+        want = {q.strip().lower() for q in (a.piano or '').split(',') if q.strip()}
+        piano = {p for p in parts if p.lower() in want}
+        if want - {p.lower() for p in piano}:
+            sys.exit(f'--piano: no such part: {", ".join(sorted(want - {p.lower() for p in piano}))}')
 
     # bpm/offset/tempo map always describe the original backing; TimeMap scales for --speed
     tm = TimeMap(a.bpm, a.offset, a.tempo_map, a.speed)
     timing_args = ['--bpm', a.bpm, '--offset', a.offset, '--speed', a.speed] + \
         (['--tempo-map', a.tempo_map] if a.tempo_map else [])
-    suffix = '' if a.speed == 1.0 else f'_{round(a.speed * 100)}'
+    suffix = '' if a.speed == 1.0 else f'_{round(a.speed * 100)}%'
     stretch = [] if a.speed == 1.0 else ['-af', f'rubberband=tempo={a.speed}']
 
     with ThreadPoolExecutor(a.jobs) as ex:
         bk = ex.submit(run, 'ffmpeg', '-v', 'error', '-y', '-i', a.backing, *stretch,
-                       '-ar', '44100', '-ac', '2', w('backing.wav'))
+                       '-ar', '44100', '-ac', '2', w('backing.wav')) if a.backing else None
 
         # 3a. OpenUtau: all parts in one project, rendered from bar 1 at tick 0
         if a.engine == 'openutau':
@@ -323,7 +348,7 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb
             chk = py('check.py', w(f'{p}-voice.wav'), w('score.mid'), *timing, capture_output=True, text=True).stdout
             div, notes = midifile.part_notes(w('score.mid'), p)
             notes = [[s, e, n + t, l] for s, e, n, l in notes]
-            if a.piano:
+            if p in piano:
                 midifile.write_piano(w(f'{p}-piano.mid'), div, notes, tm)
                 run('fluidsynth', '-ni', '-q', '-g', '0.8', '-r', '44100', '-F', w(f'{p}-piano.wav'),
                     a.soundfont, w(f'{p}-piano.mid'))
@@ -331,7 +356,8 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb
 
         for r in ex.map(render, parts):
             print(r, file=sys.stderr)
-        bk.result()
+        if bk:
+            bk.result()
 
     # 4. mix and encode
     others = len(parts) > 1 and not a.no_others
@@ -346,33 +372,41 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb
             '-metadata', f'title={song} - {title}{pct}', *meta, dst)
         return dst
 
-    def mix(p):
-        outs = [('practice', 'full', 'practice, with backing'), ('voice_only', 'voice', 'voice only')]
-        args = ['--voice', w(f'{p}-voice.wav'), '--backing', w('backing.wav'),
-                '--out-practice', w(f'{p}-practice.wav'), '--out-solo', w(f'{p}-voice_only.wav'),
-                '--voice-db', a.voice_db]
-        if a.piano:
+    # file name tags -> words for the mp3 title
+    words = lambda tags: ', '.join({'piano': 'piano', 'all': 'other parts', 'minus': 'backing'}[t]
+                                   for t in tags.split('+')[1:])
+
+    def mix(p, with_piano):
+        tag = '+piano' if with_piano else ''
+        outs = [('', 'solo')] + ([('+all', 'solo-others')] if others else [])
+        if a.backing:
+            outs += [(k + '+minus', o.replace('solo', 'practice')) for k, o in outs]
+        args = ['--voice', w(f'{p}-voice.wav'), '--voice-db', a.voice_db]
+        if a.backing:
+            args += ['--backing', w('backing.wav')]
+        if with_piano:
             args += ['--piano', w(f'{p}-piano.wav'), '--piano-db', a.piano_db]
         if others:
-            args += ['--others', *[w(f'{q}-voice.wav') for q in parts if q != p], '--others-db', a.others_db,
-                     '--out-practice-others', w(f'{p}-practice_with_others.wav'),
-                     '--out-solo-others', w(f'{p}-voice_only_with_others.wav')]
-            outs += [('practice_with_others', 'full+all', 'practice, with backing and other parts'),
-                     ('voice_only_with_others', 'voice+all', 'voice with other parts')]
+            args += ['--others', *[w(f'{q}-voice.wav') for q in parts if q != p], '--others-db', a.others_db]
+        for k, o in outs:
+            args += [f'--out-{o}', w(f'{p}{tag}{k}.wav')]
         py('mix.py', *args)
-        return [encode(f'{p}-{kind}.wav', f'{p.lower()}_{label}', f'{p} ({title})', subdir=p)
-                for kind, label, title in outs]
+        return [encode(f'{p}{tag}{k}.wav', f'{p.lower()}{tag}{k}', f'{p} (voice{words(tag + k) and ", "}{words(tag + k)})',
+                       subdir=p) for k, _ in outs]
 
-    jobs = [] if a.satb_only else [lambda p=p: mix(p) for p in parts]
+    jobs = [] if a.satb_only else [lambda p=p, pi=pi: mix(p, pi) for p in parts for pi in (False, True)
+                                   if pi <= (p in piano)]
     if len(parts) > 1 and not a.no_satb:
         def satb():
-            py('mix_choir.py', '--backing', w('backing.wav'), '--voices', *[w(f'{p}-voice.wav') for p in parts],
-               '--out-practice', w('choir-practice.wav'), '--out-voices', w('choir-voices.wav'),
-               '--voice-db', a.voice_db)
             label = ''.join(dict.fromkeys(p[0].upper() for p in parts))  # Soprano_1, Soprano_2, Alto... -> SATB
             label = label.translate(str.maketrans('САТБ', 'SATB'))  # Сопрано, Альт, Тенор, Бас -> SATB
-            return [encode('choir-practice.wav', f'{label}_full', f'{label} (all parts, with backing)'),
-                    encode('choir-voices.wav', f'{label}_voice', f'{label} (all parts, voices only)')]
+            args = ['--voices', *[w(f'{p}-voice.wav') for p in parts], '--out-voices', w('choir.wav'),
+                    '--voice-db', a.voice_db]
+            if a.backing:
+                args += ['--backing', w('backing.wav'), '--out-practice', w('choir+minus.wav')]
+            py('mix_choir.py', *args)
+            return [encode(f'choir{k}.wav', f'{label}{k}', f'{label} (all parts{words(k) and ", "}{words(k)})')
+                    for k in [''] + (['+minus'] if a.backing else [])]
         jobs.append(satb)
     with ThreadPoolExecutor(a.jobs) as ex:
         for res in ex.map(lambda j: j(), jobs):

@@ -1,4 +1,4 @@
-"""Mix all parts' voices together, with and without the backing.
+"""Mix all parts' voices together, with and without the backing (if any).
 
 Every voice is brought to the same active RMS, so no part dominates. In the
 practice mix each voice sits at --voice-db minus 6 dB relative to the
@@ -10,11 +10,13 @@ import argparse, wave
 import numpy as np
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument('--backing', required=True)
+ap.add_argument('--backing', help='backing track (optional: a cappella has none)')
 ap.add_argument('--voices', nargs='+', required=True)
-ap.add_argument('--out-practice', required=True); ap.add_argument('--out-voices', required=True)
+ap.add_argument('--out-practice', help='needs --backing'); ap.add_argument('--out-voices', required=True)
 ap.add_argument('--voice-db', type=float, default=7.0)
 a = ap.parse_args()
+if a.out_practice and not a.backing:
+    ap.error('--out-practice needs --backing')
 
 
 def rd(p):
@@ -37,12 +39,11 @@ def arms(x):
     return np.sqrt((r[r > r.max() * 0.05] ** 2).mean())
 
 
-stems = [rd(p) for p in [a.backing] + a.voices]
+stems = [rd(p) for p in a.voices + ([a.backing] if a.backing else [])]
 n = max(map(len, stems))
-B, *V = (np.pad(x, ((0, n - len(x)), (0, 0))) for x in stems)
+*V, = (np.pad(x, ((0, n - len(x)), (0, 0))) for x in stems)
+B = V.pop() if a.backing else None
 choir = sum(v / arms(v) for v in V)                    # equal loudness per part
 wr(a.out_voices, choir)
-if np.abs(B).max() < 1e-3:                             # silent backing (a cappella): nothing to level against
-    wr(a.out_practice, choir)
-else:
+if a.out_practice:
     wr(a.out_practice, B + choir * arms(B) * 10 ** ((a.voice_db - 6) / 20))
