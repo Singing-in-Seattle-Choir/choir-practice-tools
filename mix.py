@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Mix the stems (44.1 kHz WAVs) into practice tracks for one part.
 
 Levels are set by "active RMS" (RMS of the non-silent 100 ms frames), so the

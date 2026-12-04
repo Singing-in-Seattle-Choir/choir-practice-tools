@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Make sung practice tracks for choir parts, end to end.
 
   score.mscz --mscore--> score.mid --analyze--> tempo + bar-1 offset in backing

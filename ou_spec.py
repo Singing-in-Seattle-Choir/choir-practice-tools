@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Build an openutau-render spec (JSON) from the score MIDI.
 
 Lyrics are converted to OpenUtau's conventions: the whole word goes on its

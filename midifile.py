@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Minimal MIDI I/O: read a MuseScore export, pull one part's notes with
 lyrics, write a single-part piano MIDI at a given tempo."""
 import re, struct, sys

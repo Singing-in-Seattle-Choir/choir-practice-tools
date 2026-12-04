@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Check a rendered vocal against the score: F0 (YIN) at the middle of every
 note longer than 0.2 s, compared to the written pitch class (octave ignored)."""
 import argparse, os, sys, wave

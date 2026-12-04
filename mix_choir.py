@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Mix all parts' voices together, with and without the backing (if any).
 
 Every voice is brought to the same active RMS, so no part dominates. In the

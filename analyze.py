@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Find the backing track's real tempo and where bar 1 of the score falls in it.
 
 Tempo: onset-strength envelope folded over candidate beat periods near the
