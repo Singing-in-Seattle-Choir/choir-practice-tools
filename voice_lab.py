@@ -15,7 +15,7 @@ Output: <out>/<part>_<label>_full.mp3 (with backing) and _voice.mp3.
 """
 import argparse, copy, json, math, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, 'lib'))
 import ou_spec, ru
 from make_practice import CACHE, CONF, load_conf, run, py, credit
 from timemap import TimeMap

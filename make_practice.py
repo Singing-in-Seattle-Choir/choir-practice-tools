@@ -23,7 +23,8 @@ See HOWTO.md.
 import argparse, configparser, json, os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+LIB = os.path.join(HERE, 'lib')
+sys.path.insert(0, LIB)
 import midifile, ou_spec, ru
 from timemap import TimeMap
 
@@ -64,7 +65,7 @@ def run(*cmd, **kw):
 
 
 def py(script, *args, **kw):
-    return run(sys.executable, '-I', os.path.join(HERE, script), *args, **kw)
+    return run(sys.executable, '-I', os.path.join(LIB, script), *args, **kw)
 
 
 def short_name(title):
