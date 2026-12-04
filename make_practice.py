@@ -1,8 +1,7 @@
 """Make sung practice tracks for choir parts, end to end.
 
   score.mscz --mscore--> score.mid --analyze--> tempo + bar-1 offset in backing
-  voices:  --engine openutau: ou_spec --> openutau-render (DiffSinger, LUNAI voices) --> one wav per part
-           --engine mbrola:   sing.py --> .pho --> mbrola                    --> one wav per part
+  voices:  ou_spec --> openutau-render (OpenUtau, DiffSinger, LUNAI voices) --> one wav per part
   per part: optional piano doubling (fluidsynth, --piano), then mix with the backing and the other parts
 
 File names say what is heard, <name>_<part>[+piano][+all][+minus][_<NN>%].mp3:
@@ -17,7 +16,7 @@ I_Was_Made_For_Loving_You.mscz -> iwmfly.
 
 Usually run on a song directory: make_practice.py Songs/<song>, with the
 settings (score, backing, tempo, speeds, voices...) in Songs/<song>/practice.conf.
-Run setup_openutau.sh (or setup_mbrola.sh for --engine mbrola) once first.
+Run setup_openutau.sh once first.
 See HOWTO.md.
 """
 import argparse, configparser, json, os, re, shutil, subprocess, sys, tempfile
@@ -27,7 +26,6 @@ sys.path.insert(0, HERE)
 import midifile, ou_spec, ru
 from timemap import TimeMap
 
-FEMALE = ('soprano', 'alto', 'mezzo', 'contralto')
 # default OpenUtau voices (LUNAI Project), by the start of the part name
 OU_VOICES = (('soprano', 'SAiFA/configs:01: standard'), ('сопрано', 'SAiFA/configs:01: standard'),
              ('alto', 'SAiFA/configs:05: soft'), ('альт', 'SAiFA/configs:05: soft'),
@@ -83,7 +81,7 @@ def keyvals(items, conv=str):
 
 
 CONF = 'practice.conf'
-DEFAULTS = dict(backing_transpose=0.0, language='en', engine='openutau', piano='', voice_db=7.0, piano_db=-4.0, others_db=-10.0, speeds=[1.0])
+DEFAULTS = dict(backing_transpose=0.0, language='en', piano='', voice_db=7.0, piano_db=-4.0, others_db=-10.0, speeds=[1.0])
 
 
 def load_conf(path):
@@ -105,7 +103,7 @@ def load_conf(path):
         c['piano'] = piano_conf(c['piano'])
     if 'speeds' in c:
         c['speeds'] = [float(x) for x in c['speeds'].replace(',', ' ').split()]
-    for k in ('voices', 'transpose', 'pronounce', 'respell'):
+    for k in ('voices', 'pronounce', 'respell'):
         if k in c:
             c[k] = [v.strip() for v in re.split(r'[,\n]', c[k]) if v.strip()]
     return c
@@ -132,7 +130,6 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('song', nargs='+', metavar='SONG_DIR | SCORE BACKING',
                     help=f'a song directory with {CONF} (see HOWTO.md), or a score (.mscz/.mid) and a backing track')
-    ap.add_argument('--engine', choices=('openutau', 'mbrola'))
     ap.add_argument('--parts', help='comma-separated part names (default: every part with lyrics)')
     ap.add_argument('--out-dir', help=f'default: out_dir from {CONF}, else next to the score')
     ap.add_argument('--name', help='output file prefix (default: initials of the score file name)')
@@ -154,11 +151,10 @@ def main():
     ap.add_argument('--no-satb', action='store_true', help='skip the all-parts-together files')
     ap.add_argument('--satb-only', action='store_true', help='make only the all-parts-together files')
     ap.add_argument('--voice', action='append', dest='voices', metavar='PART=VOICE',
-                    help='openutau: SINGER:COLOR (default SAiFA standard for soprano, SAiFA soft for alto, '
-                         'Keiro Revenant for tenor, Allen Crow otherwise); mbrola: us1/us2 (default us1 for soprano/alto)')
-    ap.add_argument('--transpose', action='append', metavar='PART=SEMITONES', help='mbrola engine only')
+                    help='SINGER:COLOR (default SAiFA standard for soprano, SAiFA soft for alto, '
+                         'Keiro Revenant for tenor, Allen Crow otherwise)')
     ap.add_argument('--pronounce', action='append', metavar='WORD=PHONEMES',
-                    help='openutau: how to sing a word, e.g. "pamm=p aa m" (DiffSinger English phonemes)')
+                    help='how to sing a word, e.g. "pamm=p aa m" (DiffSinger English phonemes; ru: Russian G2P phonemes)')
     ap.add_argument('--backing-transpose', type=float, metavar='SEMITONES',
                     help='pitch-shift the backing (e.g. 3 = a minor third up), when it is in another key than the score')
     ap.add_argument('--language', choices=('en', 'ru'), help='lyrics language (default en)')
@@ -191,11 +187,11 @@ def main():
     for k, v in conf.items():
         if getattr(a, k, None) is None:
             setattr(a, k, v)
-    for k in ('backing', 'bpm', 'offset', 'tempo_map', 'out_dir', 'name', 'parts', 'voices', 'transpose', 'pronounce', 'respell'):
+    for k in ('backing', 'bpm', 'offset', 'tempo_map', 'out_dir', 'name', 'parts', 'voices', 'pronounce', 'respell'):
         if not hasattr(a, k):
             setattr(a, k, None)
 
-    for tool in ('ffmpeg',) + (('fluidsynth',) if a.piano else ()) + (('espeak-ng',) if a.engine == 'mbrola' else ()):
+    for tool in ('ffmpeg',) + (('fluidsynth',) if a.piano else ()):
         if not shutil.which(tool):
             sys.exit(f'{tool} not found')
     ou = os.path.join(CACHE, 'openutau')
@@ -203,13 +199,8 @@ def main():
     ou_env = dict(os.environ, XDG_DATA_HOME=os.path.join(ou, 'data'), XDG_CACHE_HOME=os.path.join(ou, 'cache'))
     if os.path.isdir(os.path.join(ou, 'dotnet')):  # private .NET from setup_openutau.sh, else the system one
         ou_env['DOTNET_ROOT'] = os.path.join(ou, 'dotnet')
-    mbrola = os.path.join(CACHE, 'bin', 'mbrola')
-    mb_env = dict(os.environ, PATH=os.path.join(CACHE, 'bin') + os.pathsep + os.environ['PATH'],
-                  XDG_DATA_DIRS=os.path.join(CACHE, 'share'))
-    if a.engine == 'openutau' and not os.access(ou_render, os.X_OK):
+    if not os.access(ou_render, os.X_OK):
         sys.exit(f'{ou_render} missing; run setup_openutau.sh')
-    if a.language == 'ru' and a.engine != 'openutau':
-        sys.exit('Russian lyrics need the openutau engine')
     if not a.backing:                   # a cappella: nothing to detect the tempo from, bar 1 starts at 0
         if a.bpm is None:
             sys.exit('without a backing, bpm is required')
@@ -260,7 +251,7 @@ def main():
         for speed in a.speeds:
             a.speed = speed
             build(a, parts_arg=a.parts, out_dir=out_dir, name=name, song=title, work=work,
-                  ou_render=ou_render, ou_env=ou_env, mbrola=mbrola, mb_env=mb_env)
+                  ou_render=ou_render, ou_env=ou_env)
     finally:
         if a.keep:
             print(f'work dir: {work}', file=sys.stderr)
@@ -268,7 +259,7 @@ def main():
             shutil.rmtree(work)
 
 
-def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb_env):
+def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env):
     w = lambda f: os.path.join(work, f)
 
     _, tracks = midifile.read(w('score.mid'))
@@ -277,18 +268,10 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb
         parts = [p.strip() for p in parts_arg.split(',')]
     else:
         parts = midifile.sung_parts(w('score.mid'))          # divisi -> <name>_1, <name>_2
-    voices, trans = keyvals(a.voices), keyvals(a.transpose, int)
-    female = lambda p: p.lower().startswith(FEMALE)
-    if a.engine == 'openutau':
-        default = lambda p: next((v for k, v in OU_VOICES if p.lower().startswith(k)), OU_VOICE_LOW)
-        voice_of = {p: voices.get(p.lower(), default(p)) for p in parts}
-    else:
-        voice_of = {p: voices.get(p.lower(), 'us1' if female(p) else 'us2') for p in parts}
-        for p, v in voice_of.items():
-            if not (os.access(mbrola, os.X_OK) and os.path.exists(os.path.join(CACHE, 'share', 'mbrola', v, v))):
-                sys.exit(f'mbrola or voice {v} (for {p}) missing; '
-                         f'run VOICES="{" ".join(sorted(set(voice_of.values())))}" setup_mbrola.sh')
-    print(f'engine {a.engine}; parts:', ', '.join(f'{p} ({voice_of[p]})' for p in parts), file=sys.stderr)
+    voices = keyvals(a.voices)
+    default = lambda p: next((v for k, v in OU_VOICES if p.lower().startswith(k)), OU_VOICE_LOW)
+    voice_of = {p: voices.get(p.lower(), default(p)) for p in parts}
+    print('parts:', ', '.join(f'{p} ({voice_of[p]})' for p in parts), file=sys.stderr)
     if a.piano == 'all':
         piano = set(parts)
     else:
@@ -309,45 +292,35 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb
                        '-ar', '44100', '-ac', '2', w('backing.wav')) if a.backing else None
 
         # 3a. OpenUtau: all parts in one project, rendered from bar 1 at tick 0
-        if a.engine == 'openutau':
-            pron = dict(ou_spec.parse_pronounce(x) for x in a.pronounce or [])
-            ru_pron, pron = (pron, {}) if a.language == 'ru' else ({}, pron)   # ru: Russian G2P phonemes
-            spec = dict(name='song', bpm=round(60 / (tm.sec(1) - tm.sec(0)), 4), tracks=[])
-            for p in parts:
-                singer, _, color = voice_of[p].partition(':')
-                spec['tracks'].append(dict(name=p, singer=singer, color=color or None,
-                                           phonemizer=ou_spec.ENGLISH, notes=ou_spec.part_notes(w('score.mid'), p, pronounce=pron)))
-            if a.language == 'ru':
-                ru.apply(spec['tracks'], os.path.join(ou_env['XDG_DATA_HOME'], 'OpenUtau', 'Singers'), ou_render,
-                         ou_env, {k.strip().lower(): v.strip() for k, v in (x.split('=', 1) for x in a.respell or [])},
-                         ru_pron)
-            if not tm.is_constant:              # a tempo change on every quarter, following the backing
-                end = max(n[0] + n[1] for t in spec['tracks'] for n in t['notes']) / 480
-                spec['tempos'] = tm.tempos(end)
-            with open(w('spec.json'), 'w') as f:
-                json.dump(spec, f, ensure_ascii=False)
-            with open(w('openutau.log'), 'w') as log:
-                run(ou_render, 'render', w('spec.json'), work, env=ou_env, stdout=subprocess.DEVNULL, stderr=log)
-            delay = round(tm.offset * 44100)    # bar 1 may come before the backing starts: trim instead
-            shift = f'adelay={delay}S:all=1' if delay >= 0 else f'atrim=start_sample={-delay},asetpts=PTS-STARTPTS'
-            for p in parts:
-                run('ffmpeg', '-v', 'error', '-y', '-i', w(f'song_{p}.wav'), '-af', shift,
-                    '-ar', '44100', '-ac', '2', w(f'{p}-voice.wav'))
+        pron = dict(ou_spec.parse_pronounce(x) for x in a.pronounce or [])
+        ru_pron, pron = (pron, {}) if a.language == 'ru' else ({}, pron)   # ru: Russian G2P phonemes
+        spec = dict(name='song', bpm=round(60 / (tm.sec(1) - tm.sec(0)), 4), tracks=[])
+        for p in parts:
+            singer, _, color = voice_of[p].partition(':')
+            spec['tracks'].append(dict(name=p, singer=singer, color=color or None,
+                                       phonemizer=ou_spec.ENGLISH, notes=ou_spec.part_notes(w('score.mid'), p, pronounce=pron)))
+        if a.language == 'ru':
+            ru.apply(spec['tracks'], os.path.join(ou_env['XDG_DATA_HOME'], 'OpenUtau', 'Singers'), ou_render,
+                     ou_env, {k.strip().lower(): v.strip() for k, v in (x.split('=', 1) for x in a.respell or [])},
+                     ru_pron)
+        if not tm.is_constant:              # a tempo change on every quarter, following the backing
+            end = max(n[0] + n[1] for t in spec['tracks'] for n in t['notes']) / 480
+            spec['tempos'] = tm.tempos(end)
+        with open(w('spec.json'), 'w') as f:
+            json.dump(spec, f, ensure_ascii=False)
+        with open(w('openutau.log'), 'w') as log:
+            run(ou_render, 'render', w('spec.json'), work, env=ou_env, stdout=subprocess.DEVNULL, stderr=log)
+        delay = round(tm.offset * 44100)    # bar 1 may come before the backing starts: trim instead
+        shift = f'adelay={delay}S:all=1' if delay >= 0 else f'atrim=start_sample={-delay},asetpts=PTS-STARTPTS'
+        for p in parts:
+            run('ffmpeg', '-v', 'error', '-y', '-i', w(f'song_{p}.wav'), '-af', shift,
+                '-ar', '44100', '-ac', '2', w(f'{p}-voice.wav'))
 
-        # 3b. per part: (mbrola voice), pitch check, (piano doubling)
+        # 3b. per part: pitch check, (piano doubling)
         def render(p):
-            t = trans.get(p.lower(), 0) if a.engine == 'mbrola' else 0
-            timing = timing_args + ['--part', p, '--transpose', t]
-            if a.engine == 'mbrola':
-                v = voice_of[p]
-                py('sing.py', w('score.mid'), w(f'{p}.pho'), '--voice', 'mb-' + v, *timing, env=mb_env)
-                run(mbrola, os.path.join(CACHE, 'share', 'mbrola', v, v), w(f'{p}.pho'), w(f'{p}-16k.wav'),
-                    env=mb_env)
-                run('ffmpeg', '-v', 'error', '-y', '-i', w(f'{p}-16k.wav'), '-af',
-                    'aresample=44100:resampler=soxr,aecho=0.8:0.5:60|110:0.18|0.10', '-ac', '2', w(f'{p}-voice.wav'))
+            timing = timing_args + ['--part', p]
             chk = py('check.py', w(f'{p}-voice.wav'), w('score.mid'), *timing, capture_output=True, text=True).stdout
             div, notes = midifile.part_notes(w('score.mid'), p)
-            notes = [[s, e, n + t, l] for s, e, n, l in notes]
             if p in piano:
                 midifile.write_piano(w(f'{p}-piano.mid'), div, notes, tm)
                 run('fluidsynth', '-ni', '-q', '-g', '0.8', '-r', '44100', '-F', w(f'{p}-piano.wav'),
@@ -362,8 +335,7 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env, mbrola, mb
     # 4. mix and encode
     others = len(parts) > 1 and not a.no_others
     pct = '' if a.speed == 1.0 else f', {round(a.speed * 100)}% speed'
-    meta = ['-metadata', f'comment={credit(set(v.partition(":")[0] for v in voice_of.values()))}'] \
-        if a.engine == 'openutau' else []
+    meta = ['-metadata', f'comment={credit(set(v.partition(":")[0] for v in voice_of.values()))}']
 
     def encode(src, label, title, subdir=''):
         os.makedirs(os.path.join(out_dir, subdir), exist_ok=True)
