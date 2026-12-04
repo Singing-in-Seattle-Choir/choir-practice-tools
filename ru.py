@@ -49,6 +49,16 @@ CLITIC = {'в': 'v', 'с': 's', 'к': 'k'}
 KEEP_HYPHEN = re.compile(r'-(нибудь|то|либо|ка|таки)$')
 POSTFIX = {'ся', 'сь'}
 
+# Words the G2P gets wrong in any song, in its phonemes. A song's `pronounce`
+# (practice.conf) adds to these and wins. The G2P reads чт and чн letter by
+# letter, and picks берёг / далёко for берег / далеко.
+PRONOUNCE = {
+    'что': 'sh t oo', 'чтобы': 'sh t oo b y', 'чтоб': 'sh t oo p', 'ничто': 'nn i sh t oo',
+    'конечно': 'k a nn je sh n ay', 'скучно': 's k uu sh n ay', 'нарочно': 'n a r oo sh n ay',
+    'яичница': 'j i ii sh nn i c ay',
+    'берег': 'bb je r i k', 'далеко': 'd a ll i k oo',
+}
+
 
 def tokens(word):
     """'в\\xa0пространстве' -> ['в', 'пространстве']; 'гос-подин' -> ['господин']"""
@@ -101,8 +111,8 @@ def iotate(ph, word):
 def words_to_ru(words, render, env, respell=None, pronounce=None):
     """{lyric word: [Russian G2P phonemes]}. `respell` maps a word to what to
     sing instead ('якак' -> 'я как'); `pronounce` gives a word's phonemes
-    directly ('берег' -> 'bb je r i k')."""
-    respell, pronounce = respell or {}, pronounce or {}
+    directly ('берег' -> 'bb je r i k'), on top of PRONOUNCE."""
+    respell, pronounce = respell or {}, {**PRONOUNCE, **(pronounce or {})}
     toks = {w: tokens(respell.get(w, w)) for w in words}
     lookup = {t: vocalise(t) or t for ts in toks.values() for t in ts if t not in CLITIC and t not in pronounce}
     found = g2p(lookup.values(), render, env)
