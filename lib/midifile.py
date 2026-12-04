@@ -180,13 +180,17 @@ def part_notes(path, part, gliss=False):
     return (div, notes, gl) if gliss else (div, notes)
 
 
+PIANO_LEAD = 1.0   # seconds of silence write_piano puts before bar 1
+
+
 def write_piano(path, div, notes, tmap):
-    """Write a type-0 MIDI (acoustic grand) of `notes` that plays in step with
-    the backing: a one-quarter lead-in lasting until bar 1, then the tempo of
-    every quarter from the TimeMap."""
+    """Write a type-0 MIDI (acoustic grand) of `notes` with the tempo of every
+    quarter from the TimeMap. Bar 1 comes after a PIANO_LEAD-second lead-in
+    (one quarter), not at its place in the backing: that place can be before
+    the backing starts, so the rendered audio is shifted like the voices."""
     tempo = lambda bpm: b'\xff\x51\x03' + struct.pack('>I', round(6e7 / bpm))[1:]
     shift = div
-    ev = [(0, tempo(60.0 / max(tmap.offset, 1e-3))), (0, b'\xc0\x00')]
+    ev = [(0, tempo(60.0 / PIANO_LEAD)), (0, b'\xc0\x00')]
     end = max(n[1] for n in notes) / div
     ev += [(shift + t, tempo(b)) for t, b in tmap.tempos(end, div)]
     for a, b, p, _ in notes:

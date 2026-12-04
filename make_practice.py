@@ -312,11 +312,15 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env):
             json.dump(spec, f, ensure_ascii=False)
         with open(w('openutau.log'), 'w') as log:
             run(ou_render, 'render', w('spec.json'), work, env=ou_env, stdout=subprocess.DEVNULL, stderr=log)
-        delay = round(tm.offset * 44100)    # bar 1 may come before the backing starts: trim instead
-        shift = f'adelay={delay}S:all=1' if delay >= 0 else f'atrim=start_sample={-delay},asetpts=PTS-STARTPTS'
+        def place(src, dst, at):
+            """Move bar 1 from `at` seconds into src to tm.offset, where it is in the backing.
+            Bar 1 may come before the backing starts: then the start is trimmed instead."""
+            delay = round((tm.offset - at) * 44100)
+            shift = f'adelay={delay}S:all=1' if delay >= 0 else f'atrim=start_sample={-delay},asetpts=PTS-STARTPTS'
+            run('ffmpeg', '-v', 'error', '-y', '-i', src, '-af', shift, '-ar', '44100', '-ac', '2', dst)
+
         for p in parts:
-            run('ffmpeg', '-v', 'error', '-y', '-i', w(f'song_{p}.wav'), '-af', shift,
-                '-ar', '44100', '-ac', '2', w(f'{p}-voice.wav'))
+            place(w(f'song_{p}.wav'), w(f'{p}-voice.wav'), 0.0)
 
         # 3b. per part: pitch check, (piano doubling)
         def render(p):
@@ -325,8 +329,9 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env):
             div, notes = midifile.part_notes(w('score.mid'), p)
             if p in piano:
                 midifile.write_piano(w(f'{p}-piano.mid'), div, notes, tm)
-                run('fluidsynth', '-ni', '-q', '-g', '0.8', '-r', '44100', '-F', w(f'{p}-piano.wav'),
+                run('fluidsynth', '-ni', '-q', '-g', '0.8', '-r', '44100', '-F', w(f'{p}-piano-raw.wav'),
                     a.soundfont, w(f'{p}-piano.mid'))
+                place(w(f'{p}-piano-raw.wav'), w(f'{p}-piano.wav'), midifile.PIANO_LEAD)
             return f'{p}: {chk.strip()}'
 
         for r in ex.map(render, parts):
