@@ -54,8 +54,8 @@ Revenant «01: standard», бас (и любая другая партия) — 
 
 ## Что нужно
 
-Пакеты Fedora: `musescore` (MuseScore 4, программа `/usr/bin/mscore`;
-другой путь задаёт `--mscore` или переменная `MSCORE`), `dotnet-sdk-10.0`
+Пакеты Fedora: `musescore` (MuseScore 4.6 или новее, программа
+`/usr/bin/mscore`; другой путь задаёт `--mscore` или переменная `MSCORE`), `dotnet-sdk-10.0`
 (не обязательно, см. ниже), `ffmpeg` (с `libmp3lame` и `rubberband`),
 `python3` с `numpy`, `git`, `curl`, `unzip`:
 
@@ -226,10 +226,13 @@ OpenUtau. Там можно руками поправить проблемное
 ## Что происходит внутри
 
 1. **Ноты → MIDI.** Конвертация идёт так:
-   `QT_QPA_PLATFORM=offscreen mscore -o score.mid score.mscz`. MuseScore
+   `MU_QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORM=offscreen mscore -o score.mid score.mscz`
+   (без экрана: одного `QT_QPA_PLATFORM` MuseScore на Linux не слушает). MuseScore
    кладёт текст в MIDI как lyric-события на каждую ноту. Если у слога нет
    пробела в конце, слово продолжается («lo» → «vin'»). Нота без текста —
-   распев предыдущего слога.
+   распев предыдущего слога. Пробел в конце слова MuseScore ставит только
+   с версии 4.6: в более старых слова сливаются в одно до ближайшей паузы,
+   поэтому старый MuseScore и MIDI без таких пробелов скрипт не принимает.
 2. **Синхронизация с минусовкой** (`analyze.py`). Темп в партитуре может не
    совпадать с минусовкой: если в нотах 128, а минусовка играет 127, за
    4 минуты набежит почти 2 секунды. Поэтому:

@@ -36,6 +36,9 @@ OU_VOICES = (('soprano', 'SAiFA/configs:01: standard'), ('сопрано', 'SAiF
 OU_VOICE_LOW = 'Allen_Crow/configs:01: standard'  # bass, baritone and anything else
 CACHE = os.path.expanduser('~/.cache/choir-practice')
 TIGER_CREDIT = 'TIGER DiffSinger by tigermeat (CC BY-NC-ND 4.0, non-commercial)'
+# MuseScore without a display. On Linux it forces QT_QPA_PLATFORM=xcb (X11)
+# unless its own MU_QT_QPA_PLATFORM is set, so offscreen needs both.
+MSCORE_HEADLESS = dict(QT_QPA_PLATFORM='offscreen', MU_QT_QPA_PLATFORM='offscreen')
 
 
 def credit(singers):
@@ -66,6 +69,24 @@ def run(*cmd, **kw):
 
 def py(script, *args, **kw):
     return run(sys.executable, '-I', os.path.join(LIB, script), *args, **kw)
+
+
+MSCORE_MIN = (4, 6)   # older MuseScore exports no space at word ends: words run together
+
+
+def check_mscore(mscore):
+    """Exit unless `mscore --version` ("MuseScore4 4.7.7") is MSCORE_MIN or later."""
+    try:
+        out = subprocess.run([mscore, '--version'], env=dict(os.environ, **MSCORE_HEADLESS),
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
+    except OSError as e:
+        sys.exit(f'cannot run MuseScore ({mscore}): {e}; give its path with --mscore or MSCORE')
+    m = re.search(r'(\d+)\.(\d+)(\.\d+)*\s*$', out.strip())
+    if not m:
+        sys.exit(f'cannot tell the version of {mscore} from {out.strip()!r}')
+    if (int(m.group(1)), int(m.group(2))) < MSCORE_MIN:
+        sys.exit(f'{mscore} is MuseScore {m.group(0)}; MuseScore {".".join(map(str, MSCORE_MIN))} '
+                 'or later is needed (older versions lose the ends of words in the lyrics)')
 
 
 def short_name(title):
@@ -222,8 +243,9 @@ def main():
         if a.score.endswith('.mid'):
             shutil.copy(a.score, os.path.join(work, 'score.mid'))
         else:
+            check_mscore(a.mscore)
             r = subprocess.run([a.mscore, '-o', os.path.join(work, 'score.mid'), a.score],
-                               env=dict(os.environ, QT_QPA_PLATFORM='offscreen'),
+                               env=dict(os.environ, **MSCORE_HEADLESS),
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
             if r.returncode or not os.path.exists(os.path.join(work, 'score.mid')):
                 sys.exit(f'MuseScore could not export {a.score} (exit {r.returncode}):\n'
@@ -310,7 +332,7 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env):
         if not tm.is_constant:              # a tempo change on every quarter, following the backing
             end = max(n[0] + n[1] for t in spec['tracks'] for n in t['notes']) / 480
             spec['tempos'] = tm.tempos(end)
-        with open(w('spec.json'), 'w') as f:
+        with open(w('spec.json'), 'w', encoding='utf-8') as f:
             json.dump(spec, f, ensure_ascii=False)
         with open(w('openutau.log'), 'w') as log:
             run(ou_render, 'render', w('spec.json'), work, env=ou_env, stdout=subprocess.DEVNULL, stderr=log)

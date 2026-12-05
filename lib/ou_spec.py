@@ -91,7 +91,7 @@ def main():
         singer, _, color = rest.partition(':')
         tracks.append(dict(name=part, singer=singer, color=color or None, phonemizer=a.phonemizer,
                            notes=part_notes(a.midi, part, a.max_bar, pron)))
-    with open(a.out, 'w') as f:
+    with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(dict(name=a.name, bpm=a.bpm, tracks=tracks), f, ensure_ascii=False)
 
 
