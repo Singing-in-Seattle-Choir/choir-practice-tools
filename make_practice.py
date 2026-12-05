@@ -68,6 +68,24 @@ def py(script, *args, **kw):
     return run(sys.executable, '-I', os.path.join(LIB, script), *args, **kw)
 
 
+MSCORE_MIN = (4, 6)   # older MuseScore exports no space at word ends: words run together
+
+
+def check_mscore(mscore):
+    """Exit unless `mscore --version` ("MuseScore4 4.7.7") is MSCORE_MIN or later."""
+    try:
+        out = subprocess.run([mscore, '--version'], env=dict(os.environ, QT_QPA_PLATFORM='offscreen'),
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
+    except OSError as e:
+        sys.exit(f'cannot run MuseScore ({mscore}): {e}; give its path with --mscore or MSCORE')
+    m = re.search(r'(\d+)\.(\d+)(\.\d+)*\s*$', out.strip())
+    if not m:
+        sys.exit(f'cannot tell the version of {mscore} from {out.strip()!r}')
+    if (int(m.group(1)), int(m.group(2))) < MSCORE_MIN:
+        sys.exit(f'{mscore} is MuseScore {m.group(0)}; MuseScore {".".join(map(str, MSCORE_MIN))} '
+                 'or later is needed (older versions lose the ends of words in the lyrics)')
+
+
 def short_name(title):
     """I_Was_Made_For_Loving_You -> iwmfly; a one-word title is kept whole."""
     words = [w for w in re.split(r'[\W_]+', title) if w]
@@ -222,6 +240,7 @@ def main():
         if a.score.endswith('.mid'):
             shutil.copy(a.score, os.path.join(work, 'score.mid'))
         else:
+            check_mscore(a.mscore)
             r = subprocess.run([a.mscore, '-o', os.path.join(work, 'score.mid'), a.score],
                                env=dict(os.environ, QT_QPA_PLATFORM='offscreen'),
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)

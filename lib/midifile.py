@@ -175,6 +175,10 @@ def part_notes(path, part, gliss=False):
         else:
             raise SystemExit(f'part "{part}" not found; tracks: {track_names(tracks)}')
     notes, gl = merge_glissandi(_track_notes(div, tracks, idx))
+    lyrics = [n[3] for n in notes if n[3]]
+    if lyrics and not any(l.endswith(' ') for l in lyrics):
+        raise SystemExit(f'{path}: part "{part}": no syllable ends with a space, so where the words '
+                         'end is lost: export the MIDI with MuseScore 4.6 or later')
     if line:
         notes = divisi_line(notes, upper=line == '1')
     return (div, notes, gl) if gliss else (div, notes)
