@@ -19,8 +19,19 @@
     <ProjectReference Include="$(OpenUtauDir)/OpenUtau.Plugin.Builtin/OpenUtau.Plugin.Builtin.csproj" />
   </ItemGroup>
 
-  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
-    <None Include="$(OpenUtauDir)/runtimes/linux-x64/native/**" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
-  </ItemGroup>
+  <!-- OpenUtau's own native library (runtimes/*/native/worldline) is not
+       copied: only the classic UTAU, ENUNU and Vogen renderers use it, not
+       DiffSinger. It also has GPL-2.0+ code (tk::spline) linked in, so leaving
+       it out keeps a published build free of GPL code. -->
+
+  <!-- On Linux OpenUtau.Core pulls in the GPU build of ONNX Runtime. DiffSinger
+       runs on the CPU here (OnnxRunner is unset, so the CPU runner is used), so
+       the CUDA and TensorRT providers (~315 MB) are left out of a publish. -->
+  <Target Name="DropGpuProviders" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+        Condition="'%(Filename)' == 'libonnxruntime_providers_cuda' Or '%(Filename)' == 'libonnxruntime_providers_tensorrt'" />
+    </ItemGroup>
+  </Target>
 
 </Project>
