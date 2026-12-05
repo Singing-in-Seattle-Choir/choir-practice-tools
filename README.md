@@ -42,6 +42,9 @@
         fluidsynth fluid-soundfont-gm
     ./setup_openutau.sh        # один раз: OpenUtau и голоса LUNAI в ~/.cache/choir-practice
 
+Без `dotnet-sdk-10.0` `setup_openutau.sh` скачает готовый рендерер для
+Linux x86-64 из [релизов](https://github.com/Singing-in-Seattle-Choir/choir-practice-tools/releases).
+
 Положите рядом с партитурой и минусовкой `practice.conf`:
 
     [practice]
@@ -68,7 +71,8 @@
 | файл | что делает |
 |---|---|
 | `make_practice.py` | весь конвейер одной командой |
-| `setup_openutau.sh` | ставит OpenUtau, голоса LUNAI и собирает рендерер |
+| `setup_openutau.sh` | ставит OpenUtau, голоса LUNAI и собирает (или скачивает) рендерер |
+| `build_release.sh` | собирает готовый рендерер для релиза |
 | `voice_lab.py` | пробы певцов и тембров на куске песни |
 | `openutau-render/` | консольный рендерер на ядре OpenUtau (C#) |
 | `lib/analyze.py` | темп минусовки и смещение такта 1 |
@@ -88,4 +92,6 @@
 Голоса LUNAI в репозиторий не входят, `setup_openutau.sh` скачивает их
 сам. Их можно использовать **только некоммерчески** и с подписью
 «&lt;Имя&gt; from LUNAI Project» ([условия](https://lunaiproject.github.io/termsofuse)); скрипты пишут её в комментарий каждого mp3.
-OpenUtau распространяется под лицензией MIT.
+OpenUtau распространяется под лицензией MIT. В готовом рендерере из
+релизов лицензии всего, что в него входит (OpenUtau, .NET, пакеты NuGet),
+лежат рядом с ним: `THIRD-PARTY-NOTICES.txt` и `licenses/`.

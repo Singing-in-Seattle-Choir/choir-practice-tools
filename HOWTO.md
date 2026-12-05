@@ -55,9 +55,9 @@ Revenant «01: standard», бас (и любая другая партия) — 
 ## Что нужно
 
 Пакеты Fedora: `musescore` (MuseScore 4, программа `/usr/bin/mscore`;
-другой путь задаёт `--mscore` или переменная `MSCORE`), `dotnet-sdk-10.0`,
-`ffmpeg` (с `libmp3lame` и `rubberband`), `python3` с `numpy`, `git`,
-`curl`, `unzip`:
+другой путь задаёт `--mscore` или переменная `MSCORE`), `dotnet-sdk-10.0`
+(не обязательно, см. ниже), `ffmpeg` (с `libmp3lame` и `rubberband`),
+`python3` с `numpy`, `git`, `curl`, `unzip`:
 
     sudo dnf install musescore dotnet-sdk-10.0 ffmpeg python3-numpy git curl unzip
 
@@ -68,10 +68,14 @@ Revenant «01: standard», бас (и любая другая партия) — 
 
     practice-tools/setup_openutau.sh
 
-Он скачает исходники OpenUtau (тег `0.1.573-beta`), голоса LUNAI
-SAiFA, Keiro Revenant и Allen Crow (около 410 МБ каждый) и соберёт
-рендерер системным .NET 10 SDK. Если `dotnet-sdk-10.0` не стоит, скрипт
-сам скачает .NET 10 SDK от Microsoft (ещё около 600 МБ). Всё ляжет в
+Он скачает голоса LUNAI SAiFA, Keiro Revenant и Allen Crow (около 410 МБ
+каждый) и исходники OpenUtau (тег `0.1.573-beta`) и соберёт рендерер
+системным .NET 10 SDK. Если `dotnet-sdk-10.0` не стоит, скрипт скачает
+готовый рендерер для Linux x86-64 из релиза этого репозитория (около
+85 МБ, .NET внутри; его собирает `build_release.sh`). Так ставится и там,
+где NuGet недоступен. Собрать рендерер без системного SDK можно с
+`OU_BUILD=1`: тогда скрипт сам скачает .NET 10 SDK от Microsoft (ещё
+около 600 МБ). Всё ляжет в
 `~/.cache/choir-practice/openutau/`, в систему ничего не ставится. У
 OpenUtau там своя папка данных, так что установленный обычный OpenUtau
 (`~/.local/share/OpenUtau`) это не задевает. Скрипт можно запускать
@@ -216,7 +220,7 @@ OpenUtau. Там можно руками поправить проблемное
     XDG_DATA_HOME=~/.cache/choir-practice/openutau/data \
         ~/.cache/choir-practice/openutau/render/openutau-render singers
 
-(если .NET скачивал `setup_openutau.sh`, добавьте ещё
+(если .NET скачивал `setup_openutau.sh` с `OU_BUILD=1`, добавьте ещё
 `DOTNET_ROOT=~/.cache/choir-practice/openutau/dotnet`).
 
 ## Что происходит внутри
@@ -315,7 +319,8 @@ OpenUtau. Там можно руками поправить проблемное
 
 | файл | что делает |
 |---|---|
-| `setup_openutau.sh` | ставит OpenUtau, рендерер и голоса LUNAI (и .NET, если системного нет), один раз |
+| `setup_openutau.sh` | ставит OpenUtau, рендерер (собирает или скачивает готовый) и голоса LUNAI, один раз |
+| `build_release.sh` | собирает готовый рендерер для Linux x86-64 с лицензиями всего, что в нём, для релиза |
 | `make_practice.py` | весь конвейер одной командой |
 | `voice_lab.py` | пробы нескольких певцов и тембров на куске партии |
 | `openutau-render/` | консольный рендерер OpenUtau (C#) |
