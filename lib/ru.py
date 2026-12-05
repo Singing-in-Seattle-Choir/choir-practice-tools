@@ -84,7 +84,7 @@ def g2p(words, render, env):
     if not words:
         return {}
     r = subprocess.run([render, 'g2p', 'ru'], input='\n'.join(words) + '\n', env=env,
-                       capture_output=True, text=True, check=True)
+                       capture_output=True, encoding='utf-8', check=True)
     res = {}
     for line in r.stdout.splitlines():
         w, _, ph = line.partition('\t')

@@ -62,7 +62,7 @@ def main():
     spec = dict(name='lab', bpm=round(60 / (tm.sec(1) - tm.sec(0)), 4), tracks=tracks)
     if not tm.is_constant:
         spec['tempos'] = tm.tempos(max(n[0] + n[1] for n in notes) / 480)
-    with open(os.path.join(lab, 'spec.json'), 'w') as f:
+    with open(os.path.join(lab, 'spec.json'), 'w', encoding='utf-8') as f:
         json.dump(spec, f, ensure_ascii=False)
     with open(os.path.join(lab, 'openutau.log'), 'w') as log:
         run(render, 'render', os.path.join(lab, 'spec.json'), lab, env=env, stdout=subprocess.DEVNULL, stderr=log)

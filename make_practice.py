@@ -310,7 +310,7 @@ def build(a, parts_arg, out_dir, name, song, work, ou_render, ou_env):
         if not tm.is_constant:              # a tempo change on every quarter, following the backing
             end = max(n[0] + n[1] for t in spec['tracks'] for n in t['notes']) / 480
             spec['tempos'] = tm.tempos(end)
-        with open(w('spec.json'), 'w') as f:
+        with open(w('spec.json'), 'w', encoding='utf-8') as f:
             json.dump(spec, f, ensure_ascii=False)
         with open(w('openutau.log'), 'w') as log:
             run(ou_render, 'render', w('spec.json'), work, env=ou_env, stdout=subprocess.DEVNULL, stderr=log)
