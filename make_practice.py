@@ -214,7 +214,9 @@ def main():
     title = os.path.splitext(os.path.basename(a.score))[0]
     name = a.name or short_name(title)
     title = re.sub(r'[_\s]+', ' ', title)
-    work = tempfile.mkdtemp(prefix='practice-')
+    # on disk, not in /tmp: that is often tmpfs (RAM), and a work dir is ~1 GB
+    os.makedirs(os.path.join(CACHE, 'tmp'), exist_ok=True)
+    work = tempfile.mkdtemp(prefix='practice-', dir=os.path.join(CACHE, 'tmp'))
     try:
         # score -> MIDI (MuseScore puts lyrics in as meta events)
         if a.score.endswith('.mid'):

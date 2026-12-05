@@ -7,7 +7,7 @@ It reuses the work dir of a `make_practice.py --keep` run (score.mid and the
 backing as mixed there, transposed and at speed 1.0) and the song's
 practice.conf (timing, language, respell, pronounce).
 
-  voice_lab.py Songs/Юпитер /tmp/practice-XXXX --part Soprano \\
+  voice_lab.py Songs/Юпитер ~/.cache/choir-practice/tmp/practice-XXXX --part Soprano \\
       --voice "llane_lady=Llane_Crow/configs:02: lady" \\
       --voice "katyusha=Katyusha/configs:01: standard" --seconds 120 --out lab/
 

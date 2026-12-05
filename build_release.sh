@@ -40,7 +40,9 @@ git -C "$C/OpenUtau" tag --points-at HEAD | grep -qxF "$OU_TAG" ||
 [ -z "$(git -C "$C/OpenUtau" status --porcelain --untracked-files=no)" ] ||
 	{ echo "$C/OpenUtau has local changes" >&2; exit 1; }
 
-tmp=$(mktemp -d)
+# on disk, not in /tmp: that is often tmpfs (RAM), and a build is ~1 GB
+mkdir -p "$HOME/.cache/choir-practice/tmp"
+tmp=$(mktemp -d -p "$HOME/.cache/choir-practice/tmp" build-XXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/src"
 cp "$HERE/openutau-render/Program.cs" "$HERE/openutau-render/openutau-render.csproj" "$tmp/src/"
