@@ -36,6 +36,9 @@ OU_VOICES = (('soprano', 'SAiFA/configs:01: standard'), ('сопрано', 'SAiF
 OU_VOICE_LOW = 'Allen_Crow/configs:01: standard'  # bass, baritone and anything else
 CACHE = os.path.expanduser('~/.cache/choir-practice')
 TIGER_CREDIT = 'TIGER DiffSinger by tigermeat (CC BY-NC-ND 4.0, non-commercial)'
+# MuseScore without a display. On Linux it forces QT_QPA_PLATFORM=xcb (X11)
+# unless its own MU_QT_QPA_PLATFORM is set, so offscreen needs both.
+MSCORE_HEADLESS = dict(QT_QPA_PLATFORM='offscreen', MU_QT_QPA_PLATFORM='offscreen')
 
 
 def credit(singers):
@@ -74,7 +77,7 @@ MSCORE_MIN = (4, 6)   # older MuseScore exports no space at word ends: words run
 def check_mscore(mscore):
     """Exit unless `mscore --version` ("MuseScore4 4.7.7") is MSCORE_MIN or later."""
     try:
-        out = subprocess.run([mscore, '--version'], env=dict(os.environ, QT_QPA_PLATFORM='offscreen'),
+        out = subprocess.run([mscore, '--version'], env=dict(os.environ, **MSCORE_HEADLESS),
                              stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
     except OSError as e:
         sys.exit(f'cannot run MuseScore ({mscore}): {e}; give its path with --mscore or MSCORE')
@@ -242,7 +245,7 @@ def main():
         else:
             check_mscore(a.mscore)
             r = subprocess.run([a.mscore, '-o', os.path.join(work, 'score.mid'), a.score],
-                               env=dict(os.environ, QT_QPA_PLATFORM='offscreen'),
+                               env=dict(os.environ, **MSCORE_HEADLESS),
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
             if r.returncode or not os.path.exists(os.path.join(work, 'score.mid')):
                 sys.exit(f'MuseScore could not export {a.score} (exit {r.returncode}):\n'

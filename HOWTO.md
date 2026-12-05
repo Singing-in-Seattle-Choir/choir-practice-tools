@@ -226,7 +226,8 @@ OpenUtau. Там можно руками поправить проблемное
 ## Что происходит внутри
 
 1. **Ноты → MIDI.** Конвертация идёт так:
-   `QT_QPA_PLATFORM=offscreen mscore -o score.mid score.mscz`. MuseScore
+   `MU_QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORM=offscreen mscore -o score.mid score.mscz`
+   (без экрана: одного `QT_QPA_PLATFORM` MuseScore на Linux не слушает). MuseScore
    кладёт текст в MIDI как lyric-события на каждую ноту. Если у слога нет
    пробела в конце, слово продолжается («lo» → «vin'»). Нота без текста —
    распев предыдущего слога. Пробел в конце слова MuseScore ставит только
